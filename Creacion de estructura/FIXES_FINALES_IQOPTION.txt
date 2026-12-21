@@ -1,0 +1,92 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║           ✅ FIXES FINALES - IQOptionAPI FIRMA CORRECTA APLICADA            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+PROBLEMA IDENTIFICADO Y RESUELTO
+═══════════════════════════════════════════════════════════════════════════════
+
+OUTPUT del test_iqoption_connection.py mostró:
+  Firma: IQOptionAPI(self, host, username, password, proxies=None)
+  Parámetros: ['self', 'host', 'username', 'password', 'proxies']
+
+La librería iqoptionapi usa TRES parámetros:
+  1. host (servidor)
+  2. username (no email)
+  3. password
+
+═══════════════════════════════════════════════════════════════════════════════
+CAMBIOS APLICADOS
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ ARCHIVO: raiz.py
+
+CAMBIO 1: Logging con UTF-8 para Windows
+  Antes:
+    logging.basicConfig(...handlers=[logging.FileHandler(...), logging.StreamHandler()])
+  
+  Después:
+    file_handler = logging.FileHandler(FILES['log'], encoding='utf-8')
+    console_handler = logging.StreamHandler()
+    console_handler.stream.reconfigure(encoding='utf-8')  # Windows UTF-8
+    logging.basicConfig(...handlers=[file_handler, console_handler])
+
+CAMBIO 2: Inicialización de IQOptionAPI con firma correcta
+  Antes:
+    self.iqapi = IQOptionAPI(email, password)  # INCORRECTO
+  
+  Después:
+    self.iqapi = IQOptionAPI(
+        host='iqoption.com',
+        username=username,  # IQOPTION_EMAIL se usa como username
+        password=password
+    )
+  
+  También:
+    - username = os.getenv('IQOPTION_EMAIL')  # Renombrado para claridad
+    - Try/except para capturar errores de inicialización
+
+═══════════════════════════════════════════════════════════════════════════════
+ESTADO ACTUAL
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ main.py          - Logging UTF-8 (console_handler.stream.reconfigure)
+✅ raiz.py          - IQOptionAPI(host, username, password)
+✅ raiz.py          - Logging UTF-8
+✅ orquestador.py   - Logging UTF-8 (console_handler.stream.reconfigure)
+✅ checkpoint.py    - Logging UTF-8 (console_handler.stream.reconfigure)
+
+═══════════════════════════════════════════════════════════════════════════════
+PRÓXIMO PASO: EJECUTAR
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Ve a la carpeta:
+   cd C:\Users\User\Desktop\noesis\Mi bot\Bot modular
+
+2. Ejecuta:
+   python main.py
+
+3. ESPERADO:
+   ✓ No hay UnicodeEncodeError (UTF-8 funciona)
+   ✓ RAÍZ se conecta a IQ Option exitosamente
+   ✓ Bot muestra menú de inicialización
+   ✓ Espera por estrategias
+
+4. Si hay error de conexión a IQ Option:
+   - El mensaje será diferente (ya no será sobre firma de función)
+   - Podría ser credenciales incorrectas o problema de conexión
+   - Envíame el error completo
+
+═══════════════════════════════════════════════════════════════════════════════
+PARÁMETRO host='iqoption.com'
+═══════════════════════════════════════════════════════════════════════════════
+
+El parámetro host es el servidor WebSocket de IQ Option.
+  - 'iqoption.com' es el valor por defecto/estándar
+  - La librería iqoptionapi se encarga de conectar al socket correcto
+  - No necesitas cambiar este parámetro normalmente
+
+═══════════════════════════════════════════════════════════════════════════════
+
+Ahora ejecuta y envíame el output.
+

@@ -1,0 +1,77 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                  🔧 FIXES APLICADOS PARA EJECUTAR BOT                      ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+PROBLEMA 1: UnicodeEncodeError (Windows)
+═══════════════════════════════════════════════════════════════════════════════
+
+❌ ERROR:
+  UnicodeEncodeError: 'charmap' codec can't encode character
+
+✅ CAUSA:
+  Windows PowerShell/CMD usa encoding cp1252 (no UTF-8)
+  Los emojis (🤖, ✅, ❌) no se pueden mostrar
+
+✅ SOLUCIÓN APLICADA:
+  Agregar en main.py, orquestador_estrategias.py, checkpoint.py:
+  
+  handler_consola.stream.reconfigure(encoding='utf-8')
+  
+  Esto fuerza UTF-8 en la consola de Windows
+  (Con try/except por si algunos entornos no lo soportan)
+
+═══════════════════════════════════════════════════════════════════════════════
+PROBLEMA 2: IQOptionAPI parámetros incorrectos
+═══════════════════════════════════════════════════════════════════════════════
+
+❌ ERROR:
+  TypeError: IQOptionAPI.__init__() got an unexpected keyword argument 'email'
+
+✅ CAUSA:
+  IQOptionAPI no acepta parámetros nombrados (email=, password=)
+  Solo acepta argumentos posicionales
+
+✅ SOLUCIÓN APLICADA:
+  Cambiar en raiz.py de:
+  
+  self.iqapi = IQOptionAPI(
+      email=email,
+      password=password,
+      ssid=os.getenv('IQOPTION_SSID', None)
+  )
+  
+  A:
+  
+  self.iqapi = IQOptionAPI(email, password)
+  
+  Parámetros posicionales en el orden correcto
+
+═══════════════════════════════════════════════════════════════════════════════
+ARCHIVOS MODIFICADOS
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ main.py
+   - Línea ~71: Agregar reconfigure(encoding='utf-8')
+
+✅ raiz.py
+   - Línea ~162: Cambiar a IQOptionAPI(email, password)
+
+✅ orquestador_estrategias.py
+   - Línea ~72: Agregar reconfigure(encoding='utf-8')
+
+✅ checkpoint.py
+   - Línea ~98: Agregar reconfigure(encoding='utf-8')
+
+═══════════════════════════════════════════════════════════════════════════════
+PRÓXIMO PASO: EJECUTAR
+═══════════════════════════════════════════════════════════════════════════════
+
+python main.py
+
+ESPERADO:
+✅ No hay UnicodeEncodeError
+✅ RAÍZ se conecta a IQ Option
+✅ Bot inicia correctamente
+
+═══════════════════════════════════════════════════════════════════════════════

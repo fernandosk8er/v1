@@ -1,0 +1,99 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║           DIAGNÓSTICO: IQOptionAPI FIRMA Y PARÁMETROS CORRECTOS             ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+PROBLEMA IDENTIFICADO
+═══════════════════════════════════════════════════════════════════════════════
+
+Error en error.txt línea 116:
+  TypeError: IQOptionAPI.__init__() missing 1 required positional argument: 'password'
+
+Esto significa que:
+  ❌ O email/password están vacíos en .env
+  ❌ O la firma de IQOptionAPI es diferente en tu sistema
+
+═══════════════════════════════════════════════════════════════════════════════
+SOLUCIÓN: EJECUTAR TEST DE DIAGNÓSTICO
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Crear archivo test_iqoption_connection.py (YA HECHO)
+
+2. Ejecutar en tu carpeta "Bot modular":
+   ──────────────────────────────────────
+   python test_iqoption_connection.py
+   ──────────────────────────────────────
+
+3. Este script te mostrará:
+   ✓ Si IQOPTION_EMAIL y IQOPTION_PASSWORD están en .env
+   ✓ La FIRMA EXACTA de IQOptionAPI en tu sistema
+   ✓ Cuál es la forma CORRECTA de inicializar
+
+═══════════════════════════════════════════════════════════════════════════════
+QUÉ HACER LUEGO
+═══════════════════════════════════════════════════════════════════════════════
+
+Después de ejecutar test_iqoption_connection.py:
+
+1. ENVÍAME el OUTPUT completo
+
+2. Especialmente la línea que dice:
+   "Firma: IQOptionAPI(...)"
+
+3. Yo corregiré raiz.py con la forma CORRECTA de inicializar
+
+═══════════════════════════════════════════════════════════════════════════════
+CAUSAS POSIBLES
+═══════════════════════════════════════════════════════════════════════════════
+
+CAUSA 1: .env incompleto
+  Si en .env tiene:
+    IQOPTION_EMAIL=
+    IQOPTION_PASSWORD=
+  
+  O falta uno de los dos, el script lo detectará
+
+CAUSA 2: Firma de IQOptionAPI diferente
+  La librería iqoptionapi podría tener diferentes versiones:
+  - Versión A: IQOptionAPI(email, password)
+  - Versión B: IQOptionAPI(email=email, password=password)
+  - Versión C: Parámetros adicionales requeridos
+
+El test mostrará cuál es la firma en TU sistema
+
+═══════════════════════════════════════════════════════════════════════════════
+PASOS EXACTOS
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Abre PowerShell/CMD
+
+2. Ve a la carpeta:
+   cd C:\Users\User\Desktop\noesis\Mi bot\Bot modular
+
+3. Ejecuta:
+   python test_iqoption_connection.py
+
+4. Copia el RESULTADO COMPLETO
+
+5. Envíamelo
+
+EJEMPLO DE SALIDA ESPERADA:
+   ────────────────────────────────────────────────────────────
+   PASO 1: Verificar variables de entorno
+   IQOPTION_EMAIL: tu_email@gmail.com
+   IQOPTION_PASSWORD: tu_password
+   OK: Ambas variables configuradas
+   
+   PASO 2: Inspeccionar firma de IQOptionAPI
+   Firma: IQOptionAPI(self, email, password)
+   Parámetros: ['self', 'email', 'password']
+   
+   PASO 3: Intentar conexión a IQ Option
+     Intento 1: IQOptionAPI(email, password)
+     ✓ Exitoso
+   ────────────────────────────────────────────────────────────
+
+═══════════════════════════════════════════════════════════════════════════════
+
+Una vez me mandes el output, corregiré el código para que funcione.
+

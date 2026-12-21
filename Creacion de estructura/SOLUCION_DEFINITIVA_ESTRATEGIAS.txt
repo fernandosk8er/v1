@@ -1,0 +1,118 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║         SOLUCIÓN DEFINITIVA - BOT MODULAR FUNCIONANDO (PASO A PASO)         ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+PROBLEMA: fallo.txt línea 34
+═══════════════════════════════════════════════════════════════════════════════
+
+El error persiste:
+  ❌ Error importando estrategia_normal: No module named 'base_estrategia'
+
+CAUSA: Tienes la versión VIEJA de estrategia_normal.py sin el fix
+
+═══════════════════════════════════════════════════════════════════════════════
+SOLUCIÓN RÁPIDA (DIRECTA)
+═══════════════════════════════════════════════════════════════════════════════
+
+OPCIÓN 1: COPIAR MANUALMENTE LOS 3 ARCHIVOS ACTUALIZADOS
+
+Descarga ESTOS 3 archivos Y REEMPLAZA en tu carpeta:
+
+1. estrategias/estrategia_normal.py
+   → C:\Users\User\Desktop\noesis\Mi bot\Bot modular\estrategias\
+
+2. estrategias/__init__.py  
+   → C:\Users\User\Desktop\noesis\Mi bot\Bot modular\estrategias\
+
+3. estrategias/base_estrategia.py
+   → C:\Users\User\Desktop\noesis\Mi bot\Bot modular\estrategias\
+
+IMPORTANTE:
+  - Descarga estrategia_normal.py que tiene:
+    from .base_estrategia import BaseEstrategia  ← CON EL PUNTO
+  
+  - NO debe tener:
+    from base_estrategia import BaseEstrategia  ← SIN EL PUNTO
+
+═══════════════════════════════════════════════════════════════════════════════
+VERIFICACIÓN ANTES DE EJECUTAR
+═══════════════════════════════════════════════════════════════════════════════
+
+Abre estrategias/estrategia_normal.py con editor de texto
+
+LÍNEA 20 debe decir EXACTAMENTE:
+  from .base_estrategia import BaseEstrategia, registrar_estrategia
+       ↑ CON PUNTO
+
+Si dice:
+  from base_estrategia import BaseEstrategia, registrar_estrategia
+       ↑ SIN PUNTO
+  
+→ Está viejo, descargalo de nuevo
+
+═══════════════════════════════════════════════════════════════════════════════
+DESPUÉS DE REEMPLAZAR: EJECUTAR
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Abre PowerShell/CMD
+
+2. Ve a carpeta:
+   cd C:\Users\User\Desktop\noesis\Mi bot\Bot modular
+
+3. Ejecuta:
+   python main.py
+
+4. ESPERADO:
+   ✅ RAÍZ: Conectado a IQ Option
+   ✅ ORQUESTADOR: ✓ normal
+   ✅ CHECKPOINT: Iniciado
+   ✅ Bot: En marcha
+
+   (Verás: Bot en marcha. Presiona Ctrl+C para detener)
+
+═══════════════════════════════════════════════════════════════════════════════
+SI SIGUE FALLANDO
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Elimina TODOS los archivos en estrategias/
+
+2. Descarga NUEVAMENTE:
+   - estrategias/__init__.py
+   - estrategias/base_estrategia.py
+   - estrategias/estrategia_normal.py
+   
+3. Copia a estrategias/
+
+4. VERIFICA línea 20 de estrategia_normal.py
+   Debe tener el punto: from .base_estrategia
+
+5. Ejecuta: python main.py
+
+═══════════════════════════════════════════════════════════════════════════════
+CHECKLIST FINAL
+═══════════════════════════════════════════════════════════════════════════════
+
+☐ Archivos en C:\...\Bot modular\:
+   ☐ main.py
+   ☐ raiz.py
+   ☐ config.py
+   ☐ checkpoint.py
+   ☐ orquestador_estrategias.py
+   ☐ martingala.py
+   ☐ base_estrategia.py
+   ☐ .env
+
+☐ Archivos en C:\...\Bot modular\estrategias\:
+   ☐ __init__.py
+   ☐ base_estrategia.py
+   ☐ estrategia_normal.py
+      ☐ LÍNEA 20: from .base_estrategia (CON PUNTO)
+
+☐ Ejecutar: python main.py
+   ☐ Bot inicia sin errores
+
+═══════════════════════════════════════════════════════════════════════════════
+
+Haz esto AHORA y envíame el output.
+

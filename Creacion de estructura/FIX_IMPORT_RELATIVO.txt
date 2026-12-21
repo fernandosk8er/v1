@@ -1,0 +1,46 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║             FIX APLICADO - IMPORT RELATIVO EN ESTRATEGIAS                  ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+PROBLEMA (detenido.txt línea 34)
+═══════════════════════════════════════════════════════════════════════════════
+
+❌ Error importando estrategia_normal: No module named 'base_estrategia'
+
+CAUSA:
+  estrategia_normal.py intentaba importar:
+    from base_estrategia import BaseEstrategia  ← INCORRECTO
+  
+  Python no lo encuentra porque estrategias/ es un paquete separado
+
+═══════════════════════════════════════════════════════════════════════════════
+SOLUCIÓN: IMPORT RELATIVO
+═══════════════════════════════════════════════════════════════════════════════
+
+estrategias/estrategia_normal.py (LÍNEA 20):
+  
+  Ahora:
+    from .base_estrategia import BaseEstrategia, registrar_estrategia
+                 ↑ El punto (.) = "del mismo paquete"
+
+═══════════════════════════════════════════════════════════════════════════════
+INSTRUCCIONES
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Descarga:
+   estrategias/estrategia_normal.py
+
+2. Reemplaza en tu carpeta:
+   C:\Users\User\Desktop\noesis\Mi bot\Bot modular\estrategias\estrategia_normal.py
+
+3. Ejecuta:
+   python main.py
+
+4. RESULTADO ESPERADO:
+   ✅ RAÍZ: Conectado a IQ Option
+   ✅ ORQUESTADOR: Descubre estrategias
+      ✓ normal
+   ✅ Bot: En marcha, esperando ticks
+
+═══════════════════════════════════════════════════════════════════════════════

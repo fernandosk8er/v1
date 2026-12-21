@@ -1,0 +1,9 @@
+CÓMO USAR
+Paso 1: Asegúrate que raiz.py está corriendo
+bash
+# Terminal 1
+python raiz.py
+Paso 2: Inicia estrategias.py en otra terminal
+bash
+# Terminal 2
+python estrategias.py

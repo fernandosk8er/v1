@@ -1,0 +1,111 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║        NUEVA SOLUCIÓN: ORQUESTADOR REESCRITO (SIN IMPORT DINÁMICO)         ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+¿QUÉ CAMBIÓ?
+═══════════════════════════════════════════════════════════════════════════════
+
+ANTES (Problema):
+  ❌ __import__() dinámico complicado
+  ❌ Búsqueda automática de archivos
+  ❌ Imports relativos frágiles
+  ❌ Difícil de debuggear
+
+AHORA (Solución):
+  ✅ Carga explícita y clara
+  ✅ Cada estrategia importada manualmente
+  ✅ Sin magia, sin import dinámico
+  ✅ Fácil de ver qué falla
+
+═══════════════════════════════════════════════════════════════════════════════
+ARCHIVOS NUEVOS/MODIFICADOS
+═══════════════════════════════════════════════════════════════════════════════
+
+1. estrategias/__init__.py (REESCRITO)
+   - Importa EstrategiaNormal manualmente
+   - Retorna lista simple
+
+2. orquestador_estrategias_v2.py (NUEVO)
+   - Versión simple del orquestador
+   - Usa la lista de estrategias/__init__.py
+   - Sin __import__(), sin complejidad
+
+3. main.py (MODIFICADO)
+   - Cambia import de orquestador_estrategias_v2
+   - Todo lo demás igual
+
+═══════════════════════════════════════════════════════════════════════════════
+QUÉ HACER AHORA
+═══════════════════════════════════════════════════════════════════════════════
+
+1. REEMPLAZA estos archivos en tu carpeta:
+
+   Descarga:                             Copia a:
+   ────────────────────────────────────────────────────────────
+   estrategias/__init__.py               estrategias/__init__.py
+   orquestador_estrategias_v2.py         raíz (Bot modular/)
+   main.py                               raíz (Bot modular/)
+
+2. ELIMINA caché:
+
+   En PowerShell (desde Bot modular/):
+   
+   rmdir __pycache__ -Recurse -Force
+   rmdir estrategias/__pycache__ -Recurse -Force
+
+3. EJECUTA:
+
+   python main.py
+
+4. ESPERADO:
+
+   ✅ RAÍZ: Conectado a IQ Option
+   ✅ ORQUESTADOR: Cargadas 1 estrategias:
+      + normal
+   ✅ CHECKPOINT: Iniciado
+   ✅ Bot: En marcha
+
+═══════════════════════════════════════════════════════════════════════════════
+CÓMO AGREGAR NUEVA ESTRATEGIA (Ahora es TRIVIAL)
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Crea: estrategias/estrategia_conservador.py
+   (Copia template de estrategia_normal.py y modifica)
+
+2. Abre: estrategias/__init__.py
+
+3. AGREGA ABAJO (después de EstrategiaNormal):
+
+   # Estrategia Conservador
+   try:
+       from .estrategia_conservador import EstrategiaConservador
+       estrategias_cargadas.append(EstrategiaConservador())
+       logger.info("Cargada: EstrategiaConservador")
+   except Exception as e:
+       errores.append(f"EstrategiaConservador: {e}")
+       logger.error(f"Error cargando EstrategiaConservador: {e}")
+
+4. Ejecuta: python main.py
+
+5. Verás: ✅ Cargadas 2 estrategias
+
+Eso es todo.
+
+═══════════════════════════════════════════════════════════════════════════════
+VENTAJAS DE ESTA SOLUCIÓN
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ Sin import dinámico frágil
+✅ Errores claros (ves exactamente qué falló)
+✅ Fácil de debuggear
+✅ Agregar estrategia = 8 líneas de código
+✅ Aún escalable a N estrategias
+✅ Robusto y mantenible
+
+═══════════════════════════════════════════════════════════════════════════════
+
+Descarga los 3 archivos, reemplaza, limpia caché, ejecuta.
+
+Envíame el output cuando lo hagas.
+

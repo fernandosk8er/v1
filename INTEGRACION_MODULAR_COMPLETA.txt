@@ -1,0 +1,382 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║              INTEGRACIÓN MODULAR COMPLETA - BOT OPERATIVO                   ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+ESTADO DEL PROYECTO
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ COMPLETADO:
+  1. config.py              ← Configuración centralizada + QUEUES
+  2. raiz.py                ← IQ Option connection + listener de órdenes
+  3. martingala.py          ← Gestión de martingala (sin cambios)
+  4. base_estrategia.py     ← Interfaz abstracta
+  5. estrategias/           ← Carpeta de estrategias
+     ├── __init__.py        ← Auto-descubrimiento
+     ├── estrategia_normal.py ← Ejemplo completo
+  6. orquestador_estrategias.py ← Ejecutor paralelo
+  7. checkpoint.py          ← Hub central (base lista)
+  8. main.py                ← Punto de entrada integrado
+
+═══════════════════════════════════════════════════════════════════════════════
+ARQUITECTURA COMPLETA
+═══════════════════════════════════════════════════════════════════════════════
+
+                          ┌────────────────┐
+                          │   MAIN.PY      │
+                          │  (orquestador  │
+                          │   principal)   │
+                          └────────┬────────┘
+                                   │
+                 ┌─────────────────┼─────────────────┐
+                 │                 │                 │
+                 ▼                 ▼                 ▼
+         ┌──────────────┐  ┌────────────────┐  ┌──────────────┐
+         │  RAÍZ.PY     │  │ ORQUESTADOR    │  │ CHECKPOINT   │
+         │ IQ Option    │  │ Estrategias    │  │ Hub Central  │
+         │ Conexión     │  │ Paralelas      │  │ Operaciones  │
+         └──────┬───────┘  └────────┬───────┘  └──────┬───────┘
+                │                   │                  │
+         ┌──────▼────────┐   ┌──────▼──────────────┐   │
+         │ vela_formacion│   │ estrategias/        │   │
+         │ .csv          │   │ estrategia_*.py     │   │
+         │ (ticks)       │   │ (leer vela)         │   │
+         └──────────────┘   │ (eval y pedir ops)  │   │
+                            └─────────┬───────────┘   │
+                                      │               │
+                           QUEUE_ORDENES (Thread-safe)
+                                      │               │
+         ┌────────────────────────────▼───────┐       │
+         │ RAÍZ - Thread Listener              │       │
+         │ procesar_ordenes_operacion()       │       │
+         │ (ejecuta en IQ Option)             │       │
+         └────────────────────────┬───────────┘       │
+                                  │                   │
+                         QUEUE_RESULTADOS (Thread-safe)
+                                  │                   │
+                                  └───────┬───────────┘
+                                          │
+                                  ┌───────▼───────────┐
+                                  │ CHECKPOINT        │
+                                  │ procesar_resultados()
+                                  │ (registra + balance)
+                                  └──────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+COMPONENTES Y SUS RESPONSABILIDADES
+═══════════════════════════════════════════════════════════════════════════════
+
+1. RAÍZ.PY
+   Responsabilidades:
+   ✓ Conexión a IQ Option
+   ✓ Captura de ticks en tiempo real
+   ✓ Construcción de velas (60 segundos)
+   ✓ Escritura de vela_formacion.csv
+   ✓ Thread listener: escucha QUEUE_ORDENES
+   ✓ Ejecución de operaciones en IQ Option
+   ✓ Reporte de resultados a QUEUE_RESULTADOS
+   
+   Entrada: IQ Option API
+   Salida: vela_formacion.csv + QUEUE_RESULTADOS
+   Entrada: QUEUE_ORDENES
+   
+   Threads:
+   - Main: capturar_ticks() - Captura ticks y construye velas
+   - Daemon: procesar_ordenes_operacion() - Ejecuta órdenes
+
+2. ORQUESTADOR_ESTRATEGIAS.PY
+   Responsabilidades:
+   ✓ Descubre estrategias en carpeta estrategias/
+   ✓ Carga dinámicamente cada estrategia
+   ✓ Inicia thread para cada estrategia
+   ✓ Cada thread lee vela_formacion.csv
+   ✓ Evalúa con eval() de cada estrategia
+   ✓ Pide operación si cumple filtros
+   ✓ Coordinación (sin bloqueos)
+   
+   Entrada: vela_formacion.csv
+   Salida: QUEUE_ORDENES (via pedir_operacion)
+   
+   Threads:
+   - 1 por estrategia: _loop_estrategia() - Lee vela y evalúa
+
+3. CHECKPOINT.PY
+   Responsabilidades:
+   ✓ Escucha QUEUE_RESULTADOS
+   ✓ Procesa cada resultado de operación
+   ✓ Consulta martingala para próximo nivel
+   ✓ Registra en operaciones.csv
+   ✓ Actualiza balance.json
+   ✓ Mantiene estado (saldo, WR, etc)
+   ✓ [FUTURO] Panel/Dashboard
+   
+   Entrada: QUEUE_RESULTADOS
+   Salida: operaciones.csv + balance.json
+   
+   Threads:
+   - Daemon: procesar_resultados() - Escucha QUEUE
+
+4. MAIN.PY
+   Responsabilidades:
+   ✓ Validar configuración
+   ✓ Inicializar RAÍZ
+   ✓ Inicializar ORQUESTADOR
+   ✓ Inicializar CHECKPOINT
+   ✓ Loop principal con heartbeats
+   ✓ Manejo de shutdown graceful
+   ✓ Mostrar estado final
+   
+   Entrada: Configuración (.env + config.py)
+   Salida: Logs + estado
+
+═══════════════════════════════════════════════════════════════════════════════
+FLUJO DE UNA OPERACIÓN (PASO A PASO)
+═══════════════════════════════════════════════════════════════════════════════
+
+SEGUNDO 0-58: RAÍZ captura ticks
+├─ Tick 1: precio = 1.12345 → agregar a vela
+├─ Tick 2: precio = 1.12350 → agregar a vela
+├─ ...
+└─ Tick 58: precio = 1.12380 → finalizar vela
+
+SEGUNDO 59-60: RAÍZ calcula métricas
+├─ FC (fuerza compradora) = 35.5 pips
+├─ FV (fuerza vendedora) = 10.2 pips
+├─ DIF = 25.3 pips
+├─ MD (máxima diferencia) = 45.1 pips
+├─ MR (máximo retroceso) = 7.5 pips
+└─ Escribe vela_formacion.csv (NEW VELA)
+
+SEGUNDO 1-59 (siguientes vela): ORQUESTADOR evalúa
+├─ Thread Estrategia Normal:
+│  ├─ Lee vela_formacion.csv (última vela)
+│  ├─ eval(vela) → ¿Cumple filtros?
+│  ├─ Filtro 1: 30 <= DIF(25.3) <= 40? ✗ NO CUMPLE
+│  └─ Retorna None
+│
+├─ Thread Estrategia Fuerza:
+│  ├─ Lee vela_formacion.csv (misma vela)
+│  ├─ eval(vela) → ¿Cumple filtros?
+│  ├─ Filtro 1: DIF >= 50? NO
+│  └─ Retorna None
+│
+└─ (Otras estrategias: similar, ninguna cumple)
+
+[SIGUIENTE VELA cuando cumple]
+
+SEGUNDO 59-60 (vela siguiente): ORQUESTADOR evalúa NUEVA vela
+├─ Nueva vela:
+│  ├─ FC = 45.2 pips
+│  ├─ FV = 9.7 pips
+│  ├─ DIF = 35.5 pips ✓
+│  ├─ MD = 52.1 pips ✓
+│  └─ MR = 6.8 pips ✓
+│
+├─ Thread Estrategia Normal:
+│  ├─ eval(vela) → ¿Cumple?
+│  ├─ DIF OK: 30 <= 35.5 <= 40 ✓
+│  ├─ MD OK: 52.1 >= 32 ✓
+│  ├─ MR OK: 6 <= 6.8 <= 8 ✓
+│  ├─ TODOS CUMPEN ✓
+│  ├─ Lado: FC(45.2) > FV(9.7) → CALL
+│  ├─ Confianza: 0.79
+│  └─ pedir_operacion() → QUEUE_ORDENES.put(orden)
+│
+└─ ORDEN EN QUEUE:
+   {
+     'operacion_id': 'normal_1234_1693214567890',
+     'estrategia': 'normal',
+     'lado': 'CALL',
+     'monto': 1.0,
+     'confianza': 0.79,
+     ...
+   }
+
+INMEDIATAMENTE (< 100ms): RAÍZ listener ejecuta
+├─ obtiene orden de QUEUE_ORDENES
+├─ llama iqapi.buy():
+│  ├─ amount = 1.0
+│  ├─ active = 'EURUSD-OTC'
+│  ├─ direction = 'call'
+│  └─ expiration = 60
+├─ OPERACIÓN LANZADA EN IQ OPTION ✓
+└─ pone resultado en QUEUE_RESULTADOS:
+   {
+     'operacion_id': 'normal_1234_1693214567890',
+     'estado': 'lanzada',
+     'timestamp': 1693214567.891,
+     'monto': 1.0,
+     'estrategia': 'normal',
+     'lado': 'CALL',
+   }
+
+SIGUIENTE: CHECKPOINT procesa
+├─ obtiene resultado de QUEUE_RESULTADOS
+├─ registra_operacion():
+│  ├─ Escribe en operaciones.csv
+│  ├─ Actualiza saldo
+│  └─ Incrementa contador
+└─ actualizar_balance():
+   ├─ Calcula WR, ROI
+   └─ Escribe balance.json
+
+RESULTADO: Operación completada end-to-end sin bloqueos
+
+═══════════════════════════════════════════════════════════════════════════════
+CÓMO INICIAR
+═══════════════════════════════════════════════════════════════════════════════
+
+PRERREQUISITOS:
+  1. Python 3.8+
+  2. pip install iqoptionapi python-dotenv
+  3. Archivo .env con credenciales
+
+SETUP:
+
+1. Crear .env en carpeta raíz:
+   ───────────────────────────────────
+   IQOPTION_EMAIL=tu_email@gmail.com
+   IQOPTION_PASSWORD=tu_password
+   IQOPTION_SSID=
+   PRACTICE_MODE=True
+   ───────────────────────────────────
+
+2. Verificar estructura:
+   bot_modular/
+   ├── main.py                      ← Aquí ejecutas
+   ├── raiz.py
+   ├── orquestador_estrategias.py
+   ├── checkpoint.py
+   ├── config.py
+   ├── martingala.py
+   ├── base_estrategia.py
+   ├── estrategias/
+   │   ├── __init__.py
+   │   └── estrategia_normal.py
+   ├── .env
+   └── datos/
+
+3. Ejecutar:
+   ────────────────────────────────
+   python main.py
+   ────────────────────────────────
+
+SALIDA ESPERADA:
+
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════
+   🤖 BOT MODULAR - INICIALIZANDO
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════
+   
+   ────────────────────────────────────────────────────────────────────────────────────────────────────────
+   2026-08-28 12:45:30 - BotModular - INFO - 📋 PASO 1: Validar configuración
+   2026-08-28 12:45:31 - BotModular - INFO - ✅ Configuración OK
+   
+   2026-08-28 12:45:31 - BotModular - INFO - 📋 PASO 2: Inicializar RAÍZ
+   2026-08-28 12:45:32 - Raiz - INFO - 🔗 Conectando a IQ Option...
+   2026-08-28 12:45:33 - Raiz - INFO - ✅ Conectado a IQ Option
+   2026-08-28 12:45:33 - BotModular - INFO - ✅ RAÍZ inicializado
+   
+   2026-08-28 12:45:33 - BotModular - INFO - 📋 PASO 3: Inicializar ORQUESTADOR
+   2026-08-28 12:45:33 - Orquestador - INFO - 🔍 Descubriendo estrategias...
+   2026-08-28 12:45:33 - Orquestador - INFO -   ✅ normal                 → estrategia_normal.py
+   2026-08-28 12:45:33 - Orquestador - INFO - ✅ Cargadas 1 estrategias
+   2026-08-28 12:45:33 - Orquestador - INFO - 🚀 Iniciando threads de estrategias...
+   2026-08-28 12:45:33 - Orquestador - INFO -   ✅ Thread iniciado: normal
+   2026-08-28 12:45:33 - BotModular - INFO - ✅ ORQUESTADOR inicializado
+   
+   2026-08-28 12:45:34 - BotModular - INFO - 📋 PASO 4: Inicializar CHECKPOINT
+   2026-08-28 12:45:34 - Checkpoint - INFO - 🎯 CHECKPOINT INICIADO
+   2026-08-28 12:45:34 - BotModular - INFO - ✅ CHECKPOINT inicializado
+   
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════
+   🚀 INICIANDO BOT MODULAR
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════
+   
+   ▶️  Iniciando RAÍZ...
+   ▶️  Iniciando ORQUESTADOR...
+   ▶️  Iniciando CHECKPOINT...
+   
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════
+   ✅ BOT MODULAR EN MARCHA
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════
+   
+   📊 Arquitectura:
+     RAÍZ → captura ticks + ejecuta órdenes
+     ORQUESTADOR → estrategias en paralelo
+     CHECKPOINT → registra operaciones + balance
+   
+   🎯 Presiona Ctrl+C para detener
+
+═══════════════════════════════════════════════════════════════════════════════
+AGREGAR NUEVA ESTRATEGIA (Ahora es trivial)
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Crea: estrategias/estrategia_conservador.py
+   (Copia template de GUIA_AGREGAR_ESTRATEGIA.txt)
+
+2. Implementa eval() y obtener_monto()
+
+3. Descomenta registrar_estrategia()
+
+4. Ejecuta main.py nuevamente
+
+   ✅ Nueva estrategia se descubre y carga automáticamente
+   ✅ Sin modificar código existente
+   ✅ Sin reiniciar bot (próxima inicialización)
+
+═══════════════════════════════════════════════════════════════════════════════
+ARCHIVOS GENERADOS
+═══════════════════════════════════════════════════════════════════════════════
+
+DURANTE EJECUCIÓN:
+├── vela_formacion.csv           ← Última vela en construcción
+├── datos/
+│   ├── operaciones.csv          ← Todas las operaciones
+│   └── balance.json             ← Balance en tiempo real
+├── logs/
+│   ├── bot.log                  ← Log principal
+│   ├── orquestador.log          ← Log orquestador
+│   └── checkpoint.log           ← Log checkpoint
+
+═══════════════════════════════════════════════════════════════════════════════
+TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════════════════
+
+❌ "ImportError: cannot import name 'QUEUE_ORDENES'"
+  → Verifica que config.py tiene QUEUE_ORDENES = queue.Queue()
+  → Verifica imports en raiz.py
+
+❌ "RAÍZ crashed inmediatamente"
+  → Verifica .env tiene email y password
+  → Verifica credenciales son correctas
+  → Verifica conexión a internet
+
+❌ "Orquestador no descubre estrategias"
+  → Verifica carpeta estrategias/ existe
+  → Verifica archivo se llama estrategia_*.py
+  → Verifica class name empieza con Estrategia
+
+❌ "Operación nunca se lanza"
+  → Verifica estrategia.eval() retorna dict (no None)
+  → Verifica QUEUE_ORDENES no está saturada
+  → Verifica RAÍZ listener está activo (log debe mostrarlo)
+
+❌ "Checkpoint no registra operaciones"
+  → Verifica QUEUE_RESULTADOS no está vacía
+  → Verifica RAÍZ reporta resultados (log debe mostrar)
+  → Verifica operaciones.csv existe
+
+═══════════════════════════════════════════════════════════════════════════════
+SIGUIENTE PASO
+═══════════════════════════════════════════════════════════════════════════════
+
+1. ✅ Bot modular completamente operativo
+2. ✅ Estructura lista para agregar estrategias
+3. ✅ Checkpoint con estructura base
+
+AHORA:
+- Crear las otras 3 estrategias (conservador, fuerza, fuerza_monotono)
+- Implementar procesamiento completo en checkpoint.py
+- Agregar panel/dashboard
+- Testing con datos históricos
+

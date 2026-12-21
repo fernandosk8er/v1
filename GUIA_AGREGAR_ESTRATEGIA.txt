@@ -1,0 +1,357 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║         CÓMO AGREGAR NUEVAS ESTRATEGIAS - SIN MODIFICAR CÓDIGO EXISTENTE    ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+PRINCIPIO FUNDAMENTAL
+═══════════════════════════════════════════════════════════════════════════════
+
+AGREGAR ESTRATEGIA = Copiar archivo, implementar 2 métodos, listo.
+
+Sin modificar:
+  ✅ config.py
+  ✅ raiz.py
+  ✅ base_estrategia.py
+  ✅ checkpoint.py
+  ✅ orquestador.py
+
+═══════════════════════════════════════════════════════════════════════════════
+PASO 1: CREAR ARCHIVO
+═══════════════════════════════════════════════════════════════════════════════
+
+Crea archivo en carpeta estrategias/
+
+Ubicación:
+  estrategias/estrategia_NOMBRE.py
+
+Nombre debe ser ÚNICO y descriptivo:
+  ✅ estrategia_conservador.py
+  ✅ estrategia_fuerza.py
+  ✅ estrategia_tendencia.py
+  ✅ estrategia_breakout.py
+  ✅ estrategia_reversión.py
+  ❌ estrategia_nueva.py  (demasiado genérico)
+  ❌ estrategia_2.py      (poco descriptivo)
+
+═══════════════════════════════════════════════════════════════════════════════
+PASO 2: ESTRUCTURA BÁSICA
+═══════════════════════════════════════════════════════════════════════════════
+
+Copia este template y modifica:
+
+---START---
+
+#!/usr/bin/env python3
+"""
+ESTRATEGIA_NOMBRE.PY - Descripción breve de qué hace
+
+Filtros:
+  - DIF: rango
+  - MD: mínimo
+  - MR: rango
+  - Otros filtros específicos
+
+Monto: Martingala [1, 2, 4, 7, 15, 33]
+"""
+
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from base_estrategia import BaseEstrategia, registrar_estrategia
+
+
+class EstrategiaINOMBRE(BaseEstrategia):
+    """Breve descripción."""
+    
+    def __init__(self):
+        super().__init__('nombre')  # 'nombre' es ID único
+        # Inicializaciones específicas aquí
+    
+    def eval(self, vela):
+        """
+        Evalúa si vela cumple filtros.
+        Retorna: {'lado': 'CALL'/'PUT', 'confianza': float, 'razon': str}
+        o None si no cumple
+        """
+        # Tu lógica aquí
+        pass
+    
+    def obtener_monto(self, nivel_martingala):
+        """
+        Calcula monto para nivel de martingala.
+        Retorna: float (ej: 1.0, 2.0, 4.0, ...)
+        """
+        ladder = [1.0, 2.0, 4.0, 7.0, 15.0, 33.0]
+        idx = min(nivel_martingala, len(ladder) - 1)
+        return ladder[idx]
+
+
+# Descomenta cuando esté lista
+# registrar_estrategia('nombre', EstrategiaINOMBRE)
+
+---END---
+
+═══════════════════════════════════════════════════════════════════════════════
+PASO 3: IMPLEMENTAR eval()
+═══════════════════════════════════════════════════════════════════════════════
+
+Esta es la LÓGICA COMPLETA de tu estrategia.
+
+def eval(self, vela):
+    # FILTRO 1: Verificar criterio 1
+    if not cumple_criterio_1(vela):
+        return None
+    
+    # FILTRO 2: Verificar criterio 2
+    if not cumple_criterio_2(vela):
+        return None
+    
+    # FILTRO 3: Verificar criterio 3
+    if not cumple_criterio_3(vela):
+        return None
+    
+    # Si llegó aquí: CUMPLE todos los filtros
+    
+    # Decidir lado
+    lado = 'CALL' si condición else 'PUT'
+    
+    # Calcular confianza (0.0 a 1.0)
+    confianza = calcula_confianza(vela)
+    
+    # Razón
+    razon = f"Criterio 1={valor}, Criterio 2={valor}, ..."
+    
+    return {
+        'lado': lado,
+        'confianza': confianza,
+        'razon': razon,
+    }
+
+IMPORTANTE: Retorna None si NO cumple cualquier filtro.
+
+═══════════════════════════════════════════════════════════════════════════════
+PASO 4: IMPLEMENTAR obtener_monto()
+═══════════════════════════════════════════════════════════════════════════════
+
+def obtener_monto(self, nivel_martingala):
+    """
+    Nivel 0: $1.00 (primera orden)
+    Nivel 1: $2.00 (después 1 pérdida)
+    Nivel 2: $4.00 (después 2 pérdidas)
+    ...
+    """
+    ladder = [1.0, 2.0, 4.0, 7.0, 15.0, 33.0]
+    idx = min(nivel_martingala, len(ladder) - 1)
+    return ladder[idx]
+
+Puedes usar ladder diferente según tu estrategia.
+
+═══════════════════════════════════════════════════════════════════════════════
+PASO 5: ACCEDER A CONFIGURACIÓN (Opcional)
+═══════════════════════════════════════════════════════════════════════════════
+
+Dentro de __init__, tienes acceso a configuración en config.py:
+
+def __init__(self):
+    super().__init__('nombre')
+    
+    # Acceso automático a config
+    config = self.config  # Desde config.py ESTRATEGIAS_CONFIG['nombre']
+    
+    self.dif_min = config.get('dif_min', 30)
+    self.dif_max = config.get('dif_max', 40)
+    self.md_min = config.get('md_min', 32)
+    
+    # Acceso a martingala config
+    martingala_config = self.obtener_martingala_config()
+    monto_base = martingala_config['monto_base']
+    ladder = martingala_config['ladder']
+
+═══════════════════════════════════════════════════════════════════════════════
+PASO 6: USAR pedir_operacion() (Opcional)
+═══════════════════════════════════════════════════════════════════════════════
+
+Si en eval() retornaste un resultado positivo:
+
+# En lugar de ejecutar directamente:
+resultado = self.eval(vela)
+
+if resultado:
+    # Pedir a RAÍZ que ejecute
+    operacion_id = self.pedir_operacion(vela, resultado)
+    # Ya está! RAÍZ la ejecutará cuando pueda
+    # CHECKPOINT notificará el resultado
+
+═══════════════════════════════════════════════════════════════════════════════
+PASO 7: REGISTRAR ESTRATEGIA
+═══════════════════════════════════════════════════════════════════════════════
+
+En tu archivo:
+
+# Al final del archivo, descomenta:
+registrar_estrategia('nombre', EstrategiaINOMBRE)
+
+Esto la hace disponible para orquestador.
+
+═══════════════════════════════════════════════════════════════════════════════
+PASO 8: ACTUALIZAR CONFIGURACIÓN (Recomendado)
+═══════════════════════════════════════════════════════════════════════════════
+
+En config.py, agrega entrada en ESTRATEGIAS_CONFIG:
+
+ESTRATEGIAS_CONFIG = {
+    ...
+    "nombre": {
+        "nombre": "Nombre Completo",
+        "dif_min": 35,
+        "dif_max": 45,
+        "md_min": 30,
+        "habilitada": True,
+        "martingala": {
+            "monto_base": 1.0,
+            "ladder": [1.0, 2.0, 4.0, 7.0, 15.0, 33.0],
+            "max_nivel": 5,
+            "max_racha": 3,
+            "reset_timeout": 300,
+        }
+    },
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+EJEMPLO COMPLETO: ESTRATEGIA CONSERVADOR
+═══════════════════════════════════════════════════════════════════════════════
+
+#!/usr/bin/env python3
+"""
+ESTRATEGIA_CONSERVADOR.PY - Solo DIF > 40, muy selectiva
+
+Filtros:
+  - DIF >= 40 (solo muy fuerte)
+  - MD >= 35
+  - Sin retroceso (MR < 2)
+
+Monto: Más conservadora [1, 2, 3, 5, 10]
+"""
+
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from base_estrategia import BaseEstrategia, registrar_estrategia
+
+
+class EstrategiaConservador(BaseEstrategia):
+    """Solo opera en señales MUY fuertes."""
+    
+    def __init__(self):
+        super().__init__('conservador')
+        self.dif_min = 40
+        self.md_min = 35
+        self.ladder = [1.0, 2.0, 3.0, 5.0, 10.0]
+    
+    def eval(self, vela):
+        # Solo muy fuerte
+        if vela['dif'] < self.dif_min:
+            return None
+        
+        if vela['md'] < self.md_min:
+            return None
+        
+        # Sin retroceso (confirmación fuerte)
+        if vela['mr'] > 2:
+            return None
+        
+        # OK
+        lado = 'CALL' if vela['fc'] > vela['fv'] else 'PUT'
+        
+        return {
+            'lado': lado,
+            'confianza': 0.95,  # Muy confiada (DIF alto)
+            'razon': f'Muy fuerte: DIF={vela["dif"]:.0f}, MD={vela["md"]:.0f}, MR={vela["mr"]:.0f}',
+        }
+    
+    def obtener_monto(self, nivel):
+        idx = min(nivel, len(self.ladder) - 1)
+        return self.ladder[idx]
+
+
+registrar_estrategia('conservador', EstrategiaConservador)
+
+═══════════════════════════════════════════════════════════════════════════════
+CHECKLIST: ANTES DE USAR
+═══════════════════════════════════════════════════════════════════════════════
+
+☐ Archivo nombrado: estrategia_NOMBRE.py
+☐ Hereda de BaseEstrategia
+☐ __init__() llama super().__init__('nombre')
+☐ Implementa eval(vela) → retorna dict o None
+☐ Implementa obtener_monto(nivel) → retorna float
+☐ eval() retorna None si NO cumple filtros
+☐ Confianza entre 0.0 y 1.0
+☐ registrar_estrategia() descomentada
+☐ Entrada en config.py ESTRATEGIAS_CONFIG
+
+═══════════════════════════════════════════════════════════════════════════════
+TESTING
+═══════════════════════════════════════════════════════════════════════════════
+
+Prueba tu estrategia ANTES de usarla en vivo:
+
+import sys
+sys.path.insert(0, '.')
+from estrategias.estrategia_nombre import EstrategiaINOMBRE
+
+# Test manual
+estrategia = EstrategiaINOMBRE()
+
+# Simular vela
+vela_test = {
+    'vela_id': 1,
+    'fc': 35.5,
+    'fv': 10.2,
+    'dif': 25.3,
+    'md': 45.1,
+    'mr': 7.5,
+}
+
+resultado = estrategia.eval(vela_test)
+print(f"Resultado: {resultado}")
+
+monto = estrategia.obtener_monto(0)
+print(f"Monto nivel 0: ${monto:.2f}")
+
+═══════════════════════════════════════════════════════════════════════════════
+TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════════════════
+
+❌ "ImportError: cannot import name 'BaseEstrategia'"
+  → Verifica que base_estrategia.py está en carpeta padre
+  → Verifica sys.path.insert(0, str(Path(__file__).parent.parent))
+
+❌ "Estrategia no aparece en orquestador"
+  → registrar_estrategia() está comentada? Descomenta.
+  → Nombre en registrar_estrategia() coincide con __init__()? Debe ser igual.
+
+❌ "eval() nunca se ejecuta"
+  → Verifica que orquestador_estrategias.py está ejecutando
+  → Verifica que vela_formacion.csv se está escribiendo
+  → Agrega logs en eval(): self.logger.info(f"Evaluando vela {vela_id}")
+
+❌ "Operación nunca se lanza"
+  → Llama pedir_operacion(vela, resultado)?
+  → QUEUE_ORDENES está accesible? (from config import QUEUE_ORDENES)
+
+═══════════════════════════════════════════════════════════════════════════════
+RESUMEN
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Crea: estrategias/estrategia_nombre.py
+2. Hereda de BaseEstrategia
+3. Implementa eval() y obtener_monto()
+4. Descomenta registrar_estrategia()
+5. Listo!
+
+Agregar estrategia futura = Solo repetir pasos 1-5.
+Nunca tocar código existente.
+

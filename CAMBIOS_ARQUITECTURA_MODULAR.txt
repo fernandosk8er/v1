@@ -1,0 +1,273 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║         CAMBIOS REALIZADOS - ARQUITECTURA MODULAR CON PLUGIN PATTERN       ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+OBJETIVO
+═══════════════════════════════════════════════════════════════════════════════
+
+Crear arquitectura escalable donde:
+- Cada estrategia es independiente (.py separado)
+- Agregar estrategia nueva = copiar archivo, NO modificar código existente
+- Comunicación via QUEUEs thread-safe
+- Raíz ejecuta operaciones, Checkpoint gestiona
+
+═══════════════════════════════════════════════════════════════════════════════
+CAMBIOS EN config.py
+═══════════════════════════════════════════════════════════════════════════════
+
+NUEVOS IMPORTS:
+  import queue
+  from multiprocessing import Queue
+
+NUEVOS OBJETOS GLOBALES:
+  QUEUE_ORDENES = queue.Queue()       # Estrategias → Raíz
+  QUEUE_RESULTADOS = queue.Queue()    # Raíz → Checkpoint
+
+NUEVAS RUTAS (DIRS):
+  'estrategias': BASE_DIR / 'estrategias'
+  'datos': BASE_DIR / 'datos'
+  'logs': BASE_DIR / 'logs'
+  'ticks': BASE_DIR / 'ticks'
+
+NUEVAS CONSTANTES:
+  MONTO_OPERACION = 1.0  # Monto base por operación
+  PAYOUT = 0.87          # Payout de operaciones ganadas
+
+DIRECTORIO CREADO AUTOMÁTICAMENTE:
+  BASE_DIR / 'estrategias/    ← Aquí van todas las estrategias
+
+═══════════════════════════════════════════════════════════════════════════════
+CAMBIOS EN raiz.py
+═══════════════════════════════════════════════════════════════════════════════
+
+NUEVOS IMPORTS:
+  import queue
+  import threading
+  from config import QUEUE_ORDENES, QUEUE_RESULTADOS, MONTO_OPERACION, PAYOUT
+
+NUEVO MÉTODO: ejecutar_operacion()
+  - Recibe orden desde QUEUE_ORDENES
+  - Ejecuta en IQ Option con iqapi.buy()
+  - Reporta resultado a QUEUE_RESULTADOS
+  - Thread-safe
+
+NUEVO MÉTODO: procesar_ordenes_operacion()
+  - Loop infinito que escucha QUEUE_ORDENES
+  - Ejecuta cada orden que llega
+  - Se ejecuta en thread separado
+
+CAMBIO EN capturar_ticks():
+  - Inicia thread listener al principio
+  - Continúa capturando ticks normalmente
+  - El listener actúa en paralelo
+
+FLUJO:
+  RaizBot.__init__()
+    ↓
+  capturar_ticks()
+    ├─ Inicia thread: procesar_ordenes_operacion()
+    └─ Loop: captura ticks, escribe vela_formacion.csv
+         ↓
+    [Thread listener actúa en paralelo]
+         ↑
+    Escucha QUEUE_ORDENES
+         ↓
+    ejecutar_operacion()
+         ↓
+    Reporta a QUEUE_RESULTADOS
+
+═══════════════════════════════════════════════════════════════════════════════
+ARQUITECTURA GLOBAL (NUEVO)
+═══════════════════════════════════════════════════════════════════════════════
+
+                        ┌─────────────────────┐
+                        │   RAÍZ (raiz.py)    │
+                        ├─────────────────────┤
+                        │ • IQ Option API     │
+                        │ • Captura ticks     │
+                        │ • vela_formacion    │
+                        └──────────┬──────────┘
+                                   │
+                                   ├─ Lee
+                                   │
+    ┌──────────────────────────────▼──────────────────────────────────┐
+    │         ESTRATEGIAS (threads paralelos)                          │
+    ├───────────────────────────────────────────────────────────────────┤
+    │ Thread 1: estrategia_normal.py                                   │
+    │   • Lee vela_formacion.csv                                       │
+    │   • eval() → GANA/PIERDE                                        │
+    │   • Si OK → QUEUE_ORDENES.put(orden)                            │
+    │                                                                   │
+    │ Thread 2: estrategia_conservador.py                              │
+    │   • Lee vela_formacion.csv                                       │
+    │   • eval() → GANA/PIERDE                                        │
+    │   • Si OK → QUEUE_ORDENES.put(orden)                            │
+    │                                                                   │
+    │ Thread 3: estrategia_fuerza.py                                   │
+    │   • Lee vela_formacion.csv                                       │
+    │   • eval() → GANA/PIERDE                                        │
+    │   • Si OK → QUEUE_ORDENES.put(orden)                            │
+    │                                                                   │
+    │ Thread 4: estrategia_nueva_futura.py  ← Agregar sin tocar nada  │
+    │   • Lee vela_formacion.csv                                       │
+    │   • eval() → GANA/PIERDE                                        │
+    │   • Si OK → QUEUE_ORDENES.put(orden)                            │
+    └──────────────────────┬────────────────────────────────────────────┘
+                           │ QUEUE_ORDENES
+                           ▼
+    ┌──────────────────────────────────────────────────────────────────┐
+    │         RAÍZ - Thread Listener (procesar_ordenes_operacion)      │
+    ├──────────────────────────────────────────────────────────────────┤
+    │ • Escucha QUEUE_ORDENES                                          │
+    │ • Ejecuta operación en IQ Option                                 │
+    │ • Pone resultado en QUEUE_RESULTADOS                             │
+    └──────────────────────┬───────────────────────────────────────────┘
+                           │ QUEUE_RESULTADOS
+                           ▼
+    ┌──────────────────────────────────────────────────────────────────┐
+    │         CHECKPOINT (checkpoint.py)                               │
+    ├──────────────────────────────────────────────────────────────────┤
+    │ • Escucha QUEUE_RESULTADOS                                       │
+    │ • Gestiona martingala                                            │
+    │ • Registra operaciones.csv                                       │
+    │ • Actualiza balance.json                                         │
+    │ • Retorna resultados a estrategias (para próximo eval)           │
+    │ • PANEL/DASHBOARD (para ver estado)                              │
+    └──────────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+FLUJO DE UNA OPERACIÓN
+═══════════════════════════════════════════════════════════════════════════════
+
+1. RAÍZ captura vela
+   ├─ Completa vela_formacion.csv
+
+2. ESTRATEGIA LEE
+   ├─ Lee vela_formacion.csv
+   ├─ Ejecuta eval(vela)
+   ├─ Si cumple filtros:
+   │   ├─ Calcula lado (CALL/PUT)
+   │   └─ Calcula monto (martingala)
+   └─ Si OK: put(orden) en QUEUE_ORDENES
+
+3. RAÍZ (LISTENER) EJECUTA
+   ├─ Obtiene orden de QUEUE_ORDENES
+   ├─ Ejecuta en IQ Option: iqapi.buy()
+   └─ Reporta a QUEUE_RESULTADOS
+
+4. CHECKPOINT RECIBE
+   ├─ Obtiene resultado de QUEUE_RESULTADOS
+   ├─ Consulta martingala (nivel siguiente)
+   ├─ Registra operaciones.csv
+   ├─ Actualiza balance.json
+   └─ Está listo para próxima orden
+
+═══════════════════════════════════════════════════════════════════════════════
+VENTAJAS
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ MODULAR
+  - Estrategias independientes
+  - Agregar nueva = copiar .py
+  - No tocar código existente
+
+✅ ESCALABLE
+  - 4, 5, 10 estrategias paralelas
+  - Raíz maneja todas
+  - Checkpoint procesa todas
+
+✅ THREAD-SAFE
+  - QUEUEs thread-safe nativemente
+  - Sin locks, sin deadlocks
+  - Comunicación limpia
+
+✅ MANTENIBLE
+  - Código separado por responsabilidad
+  - Cambios aislados por módulo
+  - Fácil depuración
+
+✅ TESTEABLE
+  - Estrategias se pueden testear solas
+  - Raíz se testea con mocks de API
+  - Checkpoint se testea con mocks de QUEUE
+
+═══════════════════════════════════════════════════════════════════════════════
+ESTRUCTURA DE ARCHIVOS
+═══════════════════════════════════════════════════════════════════════════════
+
+bot_modular/
+├── config.py                           ← MODIFICADO
+├── raiz.py                             ← MODIFICADO
+├── martingala.py                       ← Sin cambios
+├── checkpoint.py                       ← A crear
+│
+├── estrategias/                        ← Nueva carpeta
+│   ├── __init__.py                     ← A crear
+│   ├── base_estrategia.py              ← A crear (interfaz)
+│   ├── estrategia_normal.py            ← A crear
+│   ├── estrategia_conservador.py       ← A crear
+│   ├── estrategia_fuerza.py            ← A crear
+│   ├── estrategia_fuerza_monotono.py   ← A crear
+│   └── estrategia_nueva_futura.py      ← A crear (DESPUÉS)
+│
+├── datos/
+│   ├── vela_formacion.csv
+│   ├── operaciones.csv
+│   └── balance.json
+│
+└── logs/
+    └── bot.log
+
+═══════════════════════════════════════════════════════════════════════════════
+PRÓXIMOS PASOS
+═══════════════════════════════════════════════════════════════════════════════
+
+1. ✅ Actualizar config.py → HECHO
+2. ✅ Actualizar raiz.py → HECHO
+3. → Crear base_estrategia.py (interfaz abstracta)
+4. → Crear estrategia_normal.py (ejemplo)
+5. → Crear estrategia_conservador.py (ejemplo)
+6. → Crear estrategia_fuerza.py (ejemplo)
+7. → Crear orquestador_estrategias.py (descubre + carga + ejecuta)
+8. → Crear checkpoint.py (hub central)
+
+═══════════════════════════════════════════════════════════════════════════════
+INTERFAZ QUE DEBE CUMPLIR CADA ESTRATEGIA
+═══════════════════════════════════════════════════════════════════════════════
+
+Todas las estrategias heredan de BaseEstrategia y deben implementar:
+
+class MiEstrategia(BaseEstrategia):
+    def __init__(self, nombre):
+        super().__init__(nombre)
+    
+    def eval(self, vela):
+        """
+        Evalúa si la vela cumple filtros
+        
+        Args:
+            vela (dict): {'fc', 'fv', 'dif', 'md', 'mr', ...}
+        
+        Returns:
+            dict o None: {
+                'lado': 'CALL' o 'PUT',
+                'confianza': 0.0-1.0,
+                'razon': 'por qué evalué así'
+            }
+            O None si no cumple
+        """
+        pass
+    
+    def obtener_monto(self, nivel_martingala):
+        """
+        Calcula monto para este nivel de martingala
+        
+        Args:
+            nivel_martingala (int): 0, 1, 2, ...
+        
+        Returns:
+            float: monto a apostar
+        """
+        pass
+
